@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FFD670">
+  <title>Cubiq — Smart Puzzle Game</title>
+  <style>
+
+    :root {
+      font-family: Arial, Helvetica, sans-serif;
+      color: #000;
+      background: #FFD670;
+      --yellow: #FFD670;
+      --black: #111827;
+      --white: #fff;
+    }
+    * { box-sizing: border-box; }
+    html { min-height: 100%; background: var(--yellow); }
+    body { margin: 0; min-height: 100vh; background: var(--yellow); color: var(--black); font-family: Arial, Helvetica, sans-serif; }
+    button, select { font: inherit; }
+    button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, a:focus-visible, select:focus-visible, .slot:focus-visible, .cell:focus-visible { outline: 3px solid #2f69d9; outline-offset: 3px; }
+    .site-header { width: 100%; background: var(--black); color: var(--white); }
+    .site-header-inner { width: min(500px, 100%); min-height: 70px; margin: auto; padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .site-logo { color: var(--white); text-decoration: none; font-size: 24px; font-weight: 900; letter-spacing: -0.7px; }
+    .site-home { display: inline-block; padding: 10px 13px; color: var(--white); text-decoration: none; font-size: 13px; font-weight: bold; background: #1f2937; border-radius: 9px; }
+    .site-home:hover { background: #374151; }
+    .app { width: min(500px, 100%); margin: 0 auto; padding: 22px 16px max(32px, env(safe-area-inset-bottom)); }
+    .top { display: flex; align-items: center; justify-content: flex-start; gap: 10px; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; }
+    .brand-mark { display: none; }
+    .brand-title { font-size: 28px; font-weight: 900; letter-spacing: -.5px; }
+    .brand-sub { font-size: 11px; color: #333; margin-top: 5px; font-weight: bold; }
+    .chip { background: var(--black); color: var(--white); padding: 9px 10px; border: 0; border-radius: 2px; font-size: 10px; font-weight: bold; white-space: nowrap; }
+    .chip, .ai-panel, #hintBtn, .mode, #round { display: none !important; }
+    .stats { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; margin-bottom: 12px; }
+    .stat { background: var(--black); color: var(--white); padding: 14px 6px; text-align: center; border: 0; border-radius: 2px; }
+    .stat-label { font-size: 11px; font-weight: bold; color: var(--white); }
+    .stat-number { color: var(--white); font-size: 28px; font-weight: bold; margin-top: 5px; font-variant-numeric: tabular-nums; }
+    .board-shell { position: relative; background: var(--black); padding: 8px; border: 0; border-radius: 2px; overflow: hidden; }
+    .board { display: grid; width: 100%; aspect-ratio: 1; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); gap: clamp(3px, .85vw, 5px); background: var(--black); padding: 4px; touch-action: manipulation; border-radius: 2px; }
+    .cell { display: block; min-height: 0; min-width: 0; background: #fae8a7; border: 0; border-radius: 3px; padding: 0; }
+    .cell.filled { background: var(--tile); border: 0; box-shadow: inset 0 3px #ffffff55, inset 0 -3px #00000022; }
+    .cell.preview-good:not(.filled) { background: #68db9a; }
+    .cell.preview-bad:not(.filled) { background: #f48080; }
+    .cell.hint:not(.filled) { background: #ffffff; }
+    .ai-panel { display: flex; align-items: center; gap: 12px; margin: 12px 0 18px; border: 0; border-radius: 2px; background: var(--black); color: var(--white); padding: 14px; }
+    .sparkle { display: grid; place-items: center; width: 31px; height: 31px; flex: 0 0 31px; color: var(--yellow); font-size: 24px; font-weight: bold; }
+    .ai-heading { font-weight: bold; font-size: 13px; color: var(--white); }
+    .ai-desc { margin-top: 4px; font-size: 12px; line-height: 1.4; color: #eee; }
+    .tray-label { display: flex; justify-content: flex-start; gap: 8px; margin: 0 0 9px; font-size: 13px; }
+    .tray-label span { color: #333; }
+    .tray { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 9px; }
+    .slot { display: flex; position: relative; align-items: center; justify-content: center; height: 106px; background: var(--black); border: 0; border-radius: 2px; user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
+    .slot.selected { background: #374151; }
+    .slot.selected::before { content: ''; position: absolute; right: 10px; top: 10px; background: var(--yellow); border-radius: 50%; height: 9px; width: 9px; }
+    .slot.used { opacity: .65; cursor: default; }
+    .slot.used::after { content: 'Placed'; font-size: 12px; color: white; }
+    .mini { display: grid; gap: 3px; pointer-events: none; }
+    .mini-cell { height: 20px; width: 20px; background: var(--tile); box-shadow: inset 0 2px #ffffff55, inset 0 -2px #00000022; }
+    .mini-empty { height: 20px; width: 20px; }
+    .drag-ghost { display: none; position: fixed; z-index: 50; pointer-events: none; opacity: .9; filter: drop-shadow(0 5px 5px #333); }
+    .drag-ghost .mini-cell, .drag-ghost .mini-empty { width: 28px; height: 28px; }
+    .controls { display: grid; grid-template-columns: 1fr; gap: 9px; margin-top: 12px; }
+    .control, .control.primary { min-height: 46px; border: 0; border-radius: 2px; background: var(--black); color: var(--white); font-weight: bold; font-size: 14px; padding: 10px; }
+    .control:hover, .control.primary:hover { background: #374151; }
+    .bottom { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+    .mode { font-size: 12px; font-weight: bold; display: flex; align-items: center; gap: 7px; }
+    .mode select { background: var(--black); color: var(--white); border: 0; padding: 10px 7px; border-radius: 2px; max-width: 118px; font-size: 12px; }
+    .message { color: #222; font-size: 12px; max-width: 100%; text-align: right; line-height: 1.4; }
+    .howto { color: #222; margin: 16px 0 0; font-size: 12px; line-height: 1.5; text-align: center; }
+    .overlay { display: flex; align-items: center; justify-content: center; position: absolute; z-index: 10; inset: 0; padding: 20px; background: #ffd670ec; }
+    .overlay[hidden] { display: none; }
+    .modal { text-align: center; max-width: 300px; padding: 22px; border: 0; border-radius: 2px; background: var(--black); color: var(--white); }
+    .modal .star { font-size: 35px; color: var(--yellow); }
+    .modal h2 { margin: 8px 0; font-size: 25px; }
+    .modal p { font-size: 14px; line-height: 1.4; }
+    .modal .control { padding: 10px 22px; background: var(--yellow); color: var(--black); }
+    @media (max-width: 370px) {
+      .app { padding-left: 9px; padding-right: 9px; }
+      .site-header-inner { padding-left: 9px; padding-right: 9px; }
+      .slot { height: 90px; }
+      .mini-cell, .mini-empty { width: 17px; height: 17px; }
+      .brand-title { font-size: 23px; }
+      .chip { font-size: 9px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-logo" href="/">Sbananas1</a>
+      <a class="site-home" href="/">&larr; Home</a>
+    </div>
+  </header>
+  <main class="app">
+    <header class="top">
+      <div class="brand"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div><div class="brand-title">CUBIQ</div><div class="brand-sub">THE SMART PUZZLE GAME</div></div></div>
+      <div class="chip">ULTRA EASY MODE</div>
+    </header>
+    <section class="stats" aria-label="Game statistics">
+      <div class="stat"><div class="stat-label">SCORE</div><div class="stat-number" id="score">0</div></div>
+      <div class="stat"><div class="stat-label">BEST</div><div class="stat-number" id="best">0</div></div>
+    </section>
+    <div class="board-shell">
+      <div class="board" id="board" role="grid" aria-label="Eight by eight block puzzle board"></div>
+      <div class="overlay" id="gameOver" hidden><div class="modal"><div class="star">&#9733;</div><h2>Game over</h2><p id="finalScore">You ran out of moves.</p><button type="button" class="control primary" id="again">Play again</button></div></div>
+    </div>
+    <section class="ai-panel" aria-live="polite"><div class="sparkle" aria-hidden="true">&#9733;</div><div><div class="ai-heading">Ridiculously easy block picker</div><div class="ai-desc" id="aiDesc">Finding blocks that actually finish lines…</div></div></section>
+    <div class="tray-label"><strong>Your next blocks</strong><span id="round">Round 1</span></div>
+    <div class="tray" id="tray" aria-label="Three blocks to place"></div>
+    <div class="controls"><button type="button" class="control primary" id="hintBtn">Show a hint</button><button type="button" class="control" id="newBtn">New game</button></div>
+    <div class="bottom"><label class="mode" for="difficulty">Picker mode <select id="difficulty"><option value="helpful">Ridiculously easy</option><option value="balanced">Balanced</option><option value="tricky">Tricky</option></select></label><div class="message" id="message" role="status">Tap a block, then tap the board.</div></div>
+    <p class="howto">Tap a block and then its top-left position on the board, or drag a block into place. Complete rows or columns to clear them.</p>
+  </main>
+  <div class="drag-ghost" id="dragGhost" aria-hidden="true"></div>
+  <script>
+    (() => {
+      'use strict';
+      const SIZE = 8;
+      const colors = ['#55a7ff','#ad85ff','#2ed9c2','#ffba63','#fa789f','#74db8d'];
+      const raw = [
+        ['Dot',[[0,0]],.15],
+        ['Two across',[[0,0],[1,0]],.5],['Two down',[[0,0],[0,1]],.5],
+        ['Three across',[[0,0],[1,0],[2,0]],1.1],['Three down',[[0,0],[0,1],[0,2]],1.1],
+        ['Four across',[[0,0],[1,0],[2,0],[3,0]],1.1],['Four down',[[0,0],[0,1],[0,2],[0,3]],1.1],
+        ['Five across',[[0,0],[1,0],[2,0],[3,0],[4,0]],.75],['Five down',[[0,0],[0,1],[0,2],[0,3],[0,4]],.75],
+        ['Square',[[0,0],[1,0],[0,1],[1,1]],1.7],
+        ['Big square',[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]],.3],
+        ['Corner',[[0,0],[0,1],[1,1]],1.0],['Corner',[[0,0],[1,0],[0,1]],1.0],
+        ['Corner',[[0,0],[1,0],[1,1]],1.0],['Corner',[[1,0],[0,1],[1,1]],1.0],
+        ['L block',[[0,0],[0,1],[0,2],[1,2]],1.0],['L block',[[0,0],[1,0],[0,1],[0,2]],1.0],
+        ['L block',[[0,0],[1,0],[1,1],[1,2]],1.0],['L block',[[1,0],[1,1],[0,2],[1,2]],1.0],
+        ['T block',[[0,0],[1,0],[2,0],[1,1]],1.0],['T block',[[1,0],[0,1],[1,1],[1,2]],1.0],
+        ['T block',[[1,0],[0,1],[1,1],[2,1]],1.0],['T block',[[0,0],[0,1],[1,1],[0,2]],1.0],
+        ['Z block',[[0,0],[1,0],[1,1],[2,1]],.9],['S block',[[1,0],[2,0],[0,1],[1,1]],.9],
+        ['Z block',[[1,0],[0,1],[1,1],[0,2]],.9],['S block',[[0,0],[0,1],[1,1],[1,2]],.9],
+        ['Plus',[[1,0],[0,1],[1,1],[2,1],[1,2]],.65],
+        ['U block',[[0,0],[2,0],[0,1],[1,1],[2,1]],.65],
+        ['Rectangle',[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]],.55],
+        ['Rectangle',[[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]],.55]
+      ];
+      const catalog = raw.map(([name,cells,weight],id) => ({id,name,cells,weight,w:Math.max(...cells.map(c=>c[0]))+1,h:Math.max(...cells.map(c=>c[1]))+1,color:colors[id%colors.length]}));
+      const el = id => document.getElementById(id);
+      const boardEl = el('board'), trayEl = el('tray'), ghostEl = el('dragGhost');
+      let board, pieces, score, best, lines, round, selected, preview, hintCells, ended, drag, currentPlan;
+      let difficulty = 'helpful';
+      try { best = Number(localStorage.getItem('blockwise-best') || 0) || 0; } catch { best = 0; }
+      function weightedPiece() {
+        const total = catalog.reduce((sum,p)=>sum+p.weight,0);
+        let r = Math.random()*total;
+        for(const p of catalog) { r-=p.weight; if(r<=0)return p; }
+        return catalog[catalog.length-1];
+      }
+      function randomTriple() {
+        let set, tries=0;
+        do { set=[weightedPiece(),weightedPiece(),weightedPiece()]; tries++; }
+        while(tries<20 && (new Set(set.map(p=>p.id)).size<2 || set.reduce((n,p)=>n+p.cells.length,0)<8));
+        return set;
+      }
+      function canFit(b,p,x,y) {
+        if(x<0||y<0||x+p.w>SIZE||y+p.h>SIZE)return false;
+        for(const [dx,dy] of p.cells)if(b[(y+dy)*SIZE+x+dx])return false;
+        return true;
+      }
+      function simulate(b,p,x,y) {
+        const next=b.slice();
+        for(const [dx,dy] of p.cells)next[(y+dy)*SIZE+x+dx]=1;
+        const rows=[],cols=[];
+        for(let y=0;y<SIZE;y++) { let full=true;for(let x=0;x<SIZE;x++)if(!next[y*SIZE+x]){full=false;break;}if(full)rows.push(y); }
+        for(let x=0;x<SIZE;x++) { let full=true;for(let y=0;y<SIZE;y++)if(!next[y*SIZE+x]){full=false;break;}if(full)cols.push(x); }
+        for(const y of rows)for(let x=0;x<SIZE;x++)next[y*SIZE+x]=0;
+        for(const x of cols)for(let y=0;y<SIZE;y++)next[y*SIZE+x]=0;
+        return {b:next,cleared:rows.length+cols.length};
+      }
+      function quality(b) {
+        let free=0,open2=0,open3=0,isolated=0;
+        for(let y=0;y<8;y++)for(let x=0;x<8;x++) {
+          if(b[y*8+x])continue;
+          free++;
+          let neighbors=0;
+          if(x>0&&!b[y*8+x-1])neighbors++;
+          if(x<7&&!b[y*8+x+1])neighbors++;
+          if(y>0&&!b[(y-1)*8+x])neighbors++;
+          if(y<7&&!b[(y+1)*8+x])neighbors++;
+          if(!neighbors)isolated++;
+          if(x<7&&y<7&&!b[y*8+x+1]&&!b[(y+1)*8+x]&&!b[(y+1)*8+x+1])open2++;
+          if(x<6&&y<6) { let good=true;for(let dy=0;dy<3&&good;dy++)for(let dx=0;dx<3;dx++)if(b[(y+dy)*8+x+dx]){good=false;break;}if(good)open3++; }
+        }
+        return free*1.2+open2*.8+open3*1.5-isolated*3;
+      }
+      // Beam-search over every order of the three blocks and many legal placements.
+      // This is a local planning algorithm: no paid AI API or internet is required.
+      function solveSet(b,ps,width=12) {
+        const n=ps.length;
+        if(!n)return {path:[],cleared:0,value:quality(b)};
+        let states=[{b,used:0,path:[],cleared:0,value:quality(b)}];
+        for(let depth=0;depth<n;depth++) {
+          const next=[];
+          for(const state of states)for(let i=0;i<n;i++) {
+            if(state.used&(1<<i))continue;
+            const p=ps[i];
+            for(let y=0;y<=8-p.h;y++)for(let x=0;x<=8-p.w;x++) {
+              if(!canFit(state.b,p,x,y))continue;
+              const placed=simulate(state.b,p,x,y);
+              const cleared=state.cleared+placed.cleared;
+              next.push({b:placed.b,used:state.used|(1<<i),path:[...state.path,{i,x,y,cleared:placed.cleared}],cleared,value:cleared*155+quality(placed.b)});
+            }
+          }
+          if(!next.length)return null;
+          next.sort((a,b)=>b.value-a.value);
+          // Retain diverse block orders as well as strong-looking positions.
+          const kept=[],seen=new Set(),byMask=new Map();
+          for(const state of next) {
+            const key=state.used+':'+state.b.join('');
+            if(seen.has(key))continue;
+            seen.add(key);
+            const count=byMask.get(state.used)||0;
+            if(count<Math.max(2,Math.floor(width/4))) {kept.push(state);byMask.set(state.used,count+1);}
+            if(kept.length>=width)break;
+          }
+          if(kept.length<width)for(const state of next) {
+            const key=state.used+':'+state.b.join('');
+            if(kept.includes(state))continue;
+            if(kept.length>=width)break;
+            kept.push(state);
+          }
+          states=kept;
+        }
+        states.sort((a,b)=>b.value-a.value);
+        return states[0];
+      }
+      // Ridiculously easy mode does NOT just choose from random triples.
+      // It targets an actual row or column and constructs blocks that fill
+      // every missing square. Following the hint sequence will clear a line.
+      const straightByLength = {
+        horizontal: [null, catalog[0], catalog[1], catalog[3], catalog[5], catalog[7]],
+        vertical: [null, catalog[0], catalog[2], catalog[4], catalog[6], catalog[8]]
+      };
+      const parts = {
+        1:[[1]], 2:[[2]], 3:[[3]], 4:[[4],[2,2]],
+        5:[[5],[3,2]], 6:[[3,3],[4,2],[2,4]],
+        7:[[4,3],[3,4],[5,2],[2,5],[3,2,2]],
+        8:[[4,4],[5,3],[3,5],[3,3,2],[4,2,2],[2,3,3]]
+      };
+      function findRuns(b, axis, line) {
+        const result=[];
+        let start=-1;
+        for(let i=0;i<=SIZE;i++) {
+          const empty=i<SIZE && !b[axis==='horizontal'?line*SIZE+i:i*SIZE+line];
+          if(empty && start<0)start=i;
+          if(!empty && start>=0) {result.push({start,length:i-start});start=-1;}
+        }
+        return result;
+      }
+      function bestEasyFiller(b) {
+        // Use an easy one-square block; favour placements that themselves
+        // clear a line, then those that leave the widest open areas.
+        const dot=catalog[0];
+        let best=null;
+        for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++) {
+          if(!canFit(b,dot,x,y))continue;
+          const result=simulate(b,dot,x,y);
+          const value=result.cleared*250+quality(result.b);
+          if(!best||value>best.value)best={x,y,result,value};
+        }
+        return best;
+      }
+      function makeEasyCandidate(b,axis,line,segments) {
+        let state=b.slice(),cleared=0;
+        const ps=[],path=[];
+        for(const seg of segments) {
+          const piece=straightByLength[axis][seg.length];
+          const x=axis==='horizontal'?seg.start:line;
+          const y=axis==='horizontal'?line:seg.start;
+          if(!piece||!canFit(state,piece,x,y))return null;
+          const next=simulate(state,piece,x,y);
+          ps.push(piece);
+          path.push({i:ps.length-1,x,y,cleared:next.cleared});
+          cleared+=next.cleared;
+          state=next.b;
+        }
+        // Clear the target line, then pad the round with tiny, safe pieces.
+        while(ps.length<3) {
+          const filler=bestEasyFiller(state);
+          if(!filler)return null;
+          ps.push(catalog[0]);
+          path.push({i:ps.length-1,x:filler.x,y:filler.y,cleared:filler.result.cleared});
+          cleared+=filler.result.cleared;
+          state=filler.result.b;
+        }
+        if(cleared<1)return null;
+        const value=cleared*1200+quality(state);
+        return {ps,plan:{b:state,path,cleared,value},value,guaranteed:true};
+      }
+      function easyCandidates(b) {
+        const candidates=[];
+        for(const axis of ['horizontal','vertical'])for(let line=0;line<SIZE;line++) {
+          const runs=findRuns(b,axis,line);
+          if(!runs.length||runs.length>3)continue;
+          function search(runIndex,segments) {
+            if(segments.length>3)return;
+            if(runIndex===runs.length) {
+              const candidate=makeEasyCandidate(b,axis,line,segments);
+              if(candidate)candidates.push(candidate);
+              return;
+            }
+            const run=runs[runIndex];
+            for(const sizes of parts[run.length]) {
+              if(segments.length+sizes.length>3)continue;
+              const next=segments.slice();
+              let position=run.start;
+              for(const length of sizes) {next.push({start:position,length});position+=length;}
+              search(runIndex+1,next);
+            }
+          }
+          search(0,[]);
+        }
+        return candidates;
+      }
+      function chooseBlocks() {
+        const occupied=board.map(v=>v?1:0);
+        if(difficulty==='helpful') {
+          const choices=easyCandidates(occupied);
+          if(choices.length) {
+            choices.sort((a,b)=>b.value-a.value);
+            // The top suggestions all guarantee a complete line when followed.
+            // Slightly vary the board target so consecutive rounds aren't identical.
+            const winningClears=choices[0].plan.cleared;
+            const elite=choices.filter(a=>a.plan.cleared===winningClears).slice(0,6);
+            const pick=elite[Math.floor(Math.random()*elite.length)];
+            return {...pick,count:choices.length};
+          }
+          // No line can be finished with three simple pieces: three dots are
+          // the safest possible fallback, so even crowded boards remain playable.
+          const ps=[catalog[0],catalog[0],catalog[0]];
+          return {ps,plan:solveSet(occupied,ps,18),count:0,guaranteed:false};
+        }
+        // Other modes preserve the older, more challenging search picker.
+        const candidates=[];
+        const seeds=[];
+        for(const p of catalog) {
+          let clears=0;
+          for(let y=0;y<=8-p.h;y++)for(let x=0;x<=8-p.w;x++)if(canFit(occupied,p,x,y))clears=Math.max(clears,simulate(occupied,p,x,y).cleared);
+          if(clears)seeds.push({p,clears});
+        }
+        seeds.sort((a,b)=>b.clears-a.clears);
+        for(let k=0;k<34;k++) {
+          const ps=k<Math.min(7,seeds.length)?[seeds[k].p,weightedPiece(),weightedPiece()]:randomTriple();
+          const plan=solveSet(occupied,ps,10);
+          if(plan)candidates.push({ps,plan,value:plan.value});
+        }
+        if(!candidates.length) {
+          const ps=[catalog[0],catalog[0],catalog[0]];
+          return {ps,plan:solveSet(occupied,ps,18),count:34};
+        }
+        candidates.sort((a,b)=>b.value-a.value);
+        const pick=difficulty==='balanced'
+          ?candidates[Math.floor(candidates.length*.20+Math.random()*Math.max(1,candidates.length*.35))]||candidates[0]
+          :candidates[Math.floor(candidates.length*.66+Math.random()*Math.max(1,candidates.length*.3))]||candidates[candidates.length-1];
+        return {...pick,count:34};
+      }
+      function updateStats() {
+        el('score').textContent=score.toLocaleString();el('best').textContent=best.toLocaleString();el('round').textContent='Round '+round;
+      }
+      function renderBoard() {
+        boardEl.replaceChildren();
+        const frag=document.createDocumentFragment();
+        for(let i=0;i<64;i++) {
+          const cell=document.createElement('button');cell.type='button';cell.className='cell'+(board[i]?' filled':'');
+          cell.setAttribute('role','gridcell');cell.setAttribute('aria-label','Row '+(Math.floor(i/8)+1)+', column '+(i%8+1)+(board[i]?', occupied':', empty'));
+          cell.dataset.index=i;if(board[i])cell.style.setProperty('--tile',board[i]);frag.appendChild(cell);
+        }
+        boardEl.appendChild(frag);paintPreview();
+      }
+      function makeMini(p,ghost=false) {
+        const grid=document.createElement('div');grid.className='mini';
+        grid.style.gridTemplateColumns=`repeat(${p.w}, ${ghost?28:20}px)`;
+        grid.style.gridTemplateRows=`repeat(${p.h}, ${ghost?28:20}px)`;
+        const cells=new Set(p.cells.map(([x,y])=>y*p.w+x));
+        for(let y=0;y<p.h;y++)for(let x=0;x<p.w;x++) {
+          const c=document.createElement('div');c.className=cells.has(y*p.w+x)?'mini-cell':'mini-empty';
+          if(cells.has(y*p.w+x))c.style.setProperty('--tile',p.color);grid.appendChild(c);
+        }
+        return grid;
+      }
+      function renderTray() {
+        trayEl.replaceChildren();
+        for(let i=0;i<3;i++) {
+          const slot=document.createElement('div');slot.className='slot'+(pieces[i]?'':' used')+(selected===i?' selected':'');
+          slot.dataset.index=i;slot.setAttribute('role','button');slot.setAttribute('tabindex',pieces[i]?'0':'-1');
+          slot.setAttribute('aria-label',pieces[i]?'Select '+pieces[i].name:'Already placed');
+          if(pieces[i])slot.appendChild(makeMini(pieces[i]));
+          trayEl.appendChild(slot);
+        }
+      }
+      function paintPreview() {
+        const cells=boardEl.children;
+        for(let i=0;i<64;i++)cells[i]?.classList.remove('preview-good','preview-bad','hint');
+        if(hintCells)for(const i of hintCells)if(cells[i])cells[i].classList.add('hint');
+        if(!preview||!pieces[preview.idx])return;
+        const p=pieces[preview.idx],valid=canFit(board,p,preview.x,preview.y);
+        for(const [dx,dy] of p.cells) {
+          const x=preview.x+dx,y=preview.y+dy;
+          if(x>=0&&x<8&&y>=0&&y<8)cells[y*8+x].classList.add(valid?'preview-good':'preview-bad');
+        }
+      }
+      function showMessage(s){el('message').textContent=s;}
+      function setPreview(idx,x,y) {
+        if(preview&&preview.idx===idx&&preview.x===x&&preview.y===y)return;
+        preview={idx,x,y};hintCells=null;paintPreview();
+      }
+      function setSelected(idx) {
+        if(!pieces[idx])return;
+        selected=idx;preview=null;hintCells=null;renderTray();paintPreview();
+        showMessage('Selected '+pieces[idx].name+'. Tap the board to place it.');
+      }
+      function getCellFromPoint(cx,cy) {
+        const c0=boardEl.children[0],c1=boardEl.children[1],c8=boardEl.children[8];
+        if(!c0||!c1||!c8)return null;
+        const a=c0.getBoundingClientRect(),b=c1.getBoundingClientRect(),c=c8.getBoundingClientRect();
+        const x=Math.floor((cx-a.left)/(b.left-a.left)),y=Math.floor((cy-a.top)/(c.top-a.top));
+        const rect=boardEl.getBoundingClientRect();
+        if(cx<rect.left||cx>rect.right||cy<rect.top||cy>rect.bottom||x<0||y<0||x>=8||y>=8)return null;
+        return {x,y};
+      }
+      function place(idx,x,y) {
+        const p=pieces[idx];if(!p||ended)return false;
+        if(!canFit(board,p,x,y)) {showMessage('That block does not fit there. Try another spot.');return false;}
+        for(const [dx,dy] of p.cells)board[(y+dy)*8+x+dx]=p.color;
+        const rows=[],cols=[];
+        for(let y=0;y<8;y++)if(Array.from({length:8},(_,x)=>board[y*8+x]).every(Boolean))rows.push(y);
+        for(let x=0;x<8;x++)if(Array.from({length:8},(_,y)=>board[y*8+x]).every(Boolean))cols.push(x);
+        for(const y of rows)for(let x=0;x<8;x++)board[y*8+x]='';
+        for(const x of cols)for(let y=0;y<8;y++)board[y*8+x]='';
+        const cleared=rows.length+cols.length;
+        lines+=cleared;score+=p.cells.length*10+(cleared?cleared*100+(cleared-1)*50:0);
+        if(score>best){best=score;try{localStorage.setItem('blockwise-best',String(best));}catch{}}
+        // Keep the guaranteed hint route only if the player follows it.
+        if(currentPlan?.path?.length) {
+          const next=currentPlan.path[0];
+          currentPlan=(next.i===idx&&next.x===x&&next.y===y)
+            ? {...currentPlan,path:currentPlan.path.slice(1)} : null;
+        }
+        pieces[idx]=null;selected=null;preview=null;hintCells=null;
+        if(cleared&&navigator.vibrate)navigator.vibrate(25);
+        showMessage(cleared?'Nice! Cleared '+cleared+' line'+(cleared===1?'':'s')+'!':'Block placed.');
+        if(pieces.every(p=>!p)){round++;newBatch();}
+        renderBoard();renderTray();updateStats();
+        if(!ended&&!hasAnyMove())endGame();
+        return true;
+      }
+      function hasAnyMove() {
+        for(const p of pieces)if(p)for(let y=0;y<=8-p.h;y++)for(let x=0;x<=8-p.w;x++)if(canFit(board,p,x,y))return true;
+        return false;
+      }
+      function newBatch() {
+        const chosen=chooseBlocks();pieces=chosen.ps.slice();currentPlan=chosen.plan;
+        const n=currentPlan?.cleared||0;
+        el('aiDesc').textContent=chosen.guaranteed
+          ? 'These 3 pieces can clear '+n+' line'+(n===1?'':'s')+'! Use Show a hint for the exact moves.'
+          : (difficulty==='helpful'
+            ? 'Extra-easy rescue: 3 tiny pieces to help you escape a crowded board.'
+            : currentPlan ? 'Found a way to place all 3'+(n?' and clear '+n+' line'+(n===1?'':'s'):'')+'.' : 'Try clearing some space.');
+      }
+      function endGame() {
+        ended=true;el('finalScore').textContent='You scored '+score.toLocaleString()+' points and cleared '+lines+' lines. Ready for another go?';el('gameOver').hidden=false;
+      }
+      function reset() {
+        board=Array(64).fill('');pieces=[null,null,null];score=0;lines=0;round=1;selected=null;preview=null;hintCells=null;ended=false;drag=null;currentPlan=null;
+        el('gameOver').hidden=true;ghostEl.style.display='none';newBatch();renderBoard();renderTray();updateStats();showMessage('Tap a block, then tap the board.');
+      }
+      function showHint() {
+        if(ended)return;
+        const available=pieces.map((p,i)=>p?{p,i}:null).filter(Boolean);
+        if(!available.length)return;
+        let step,item;
+        if(currentPlan?.path?.length) {
+          // An exact, line-clearing solution saved by the ultra-easy picker.
+          step=currentPlan.path[0];
+          item={p:pieces[step.i],i:step.i};
+          if(!item.p||!canFit(board,item.p,step.x,step.y))step=null;
+        }
+        if(!step) {
+          const plan=solveSet(board.map(v=>v?1:0),available.map(a=>a.p),18);
+          if(!plan||!plan.path.length){showMessage('No full solution found. Try a smaller block first.');return;}
+          step=plan.path[0];item=available[step.i];
+        }
+        selected=item.i;preview=null;
+        hintCells=item.p.cells.map(([dx,dy])=>(step.y+dy)*8+step.x+dx);
+        renderTray();paintPreview();
+        showMessage('Hint: '+item.p.name+' at row '+(step.y+1)+', column '+(step.x+1)+'.');
+      }
+      boardEl.addEventListener('click',e=>{
+        if(ended||selected===null||drag?.moved)return;
+        const cell=e.target.closest('.cell');if(!cell)return;
+        const n=Number(cell.dataset.index);place(selected,n%8,Math.floor(n/8));
+      });
+      boardEl.addEventListener('pointermove',e=>{
+        if(selected===null||drag?.moved||e.pointerType==='touch')return;
+        const pos=getCellFromPoint(e.clientX,e.clientY);if(pos)setPreview(selected,pos.x,pos.y);
+      });
+      boardEl.addEventListener('pointerleave',()=>{if(!drag?.moved){preview=null;paintPreview();}});
+      trayEl.addEventListener('keydown',e=>{
+        if(e.key!=='Enter'&&e.key!==' ')return;
+        const slot=e.target.closest('.slot');if(!slot)return;e.preventDefault();setSelected(Number(slot.dataset.index));
+      });
+      trayEl.addEventListener('pointerdown',e=>{
+        const slot=e.target.closest('.slot');if(!slot||ended)return;
+        const idx=Number(slot.dataset.index);if(!pieces[idx])return;
+        e.preventDefault();drag={idx,startX:e.clientX,startY:e.clientY,moved:false};
+      });
+      document.addEventListener('pointermove',e=>{
+        if(!drag)return;
+        if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>9){
+          drag.moved=true;selected=drag.idx;hintCells=null;
+          for(const slot of trayEl.children)slot.classList.remove('selected');
+          trayEl.children[drag.idx].classList.add('selected');
+          ghostEl.replaceChildren(makeMini(pieces[drag.idx],true));ghostEl.style.display='block';
+        }
+        if(!drag.moved)return;
+        const p=pieces[drag.idx];
+        ghostEl.style.left=(e.clientX-p.w*15)+'px';ghostEl.style.top=(e.clientY-p.h*15)+'px';
+        const pos=getCellFromPoint(e.clientX,e.clientY);
+        if(pos)setPreview(drag.idx,pos.x-Math.floor(p.w/2),pos.y-Math.floor(p.h/2));
+        else{preview=null;paintPreview();}
+      },{passive:true});
+      document.addEventListener('pointerup',e=>{
+        if(!drag)return;
+        const d=drag;drag=null;ghostEl.style.display='none';
+        if(d.moved) {
+          const pos=getCellFromPoint(e.clientX,e.clientY),p=pieces[d.idx];
+          if(pos&&p){const x=pos.x-Math.floor(p.w/2),y=pos.y-Math.floor(p.h/2);if(!place(d.idx,x,y))setSelected(d.idx);}
+          else setSelected(d.idx);
+        } else setSelected(d.idx);
+      });
+      document.addEventListener('pointercancel',()=>{drag=null;ghostEl.style.display='none';preview=null;paintPreview();});
+      el('hintBtn').addEventListener('click',showHint);
+      el('newBtn').addEventListener('click',()=>{if(confirm('Start a new game? Your current score will reset.'))reset();});
+      el('again').addEventListener('click',reset);
+      el('difficulty').addEventListener('change',e=>{difficulty=e.target.value;showMessage('Picker set to '+(difficulty==='helpful'?'ridiculously easy':difficulty)+'. Applies to your next three blocks.');});
+      reset();
+    })();
+  </script>
+</body>
+</html>
