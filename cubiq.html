@@ -73,10 +73,12 @@
     .overlay { display: flex; align-items: center; justify-content: center; position: absolute; z-index: 10; inset: 0; padding: 20px; background: #ffd670ec; }
     .overlay[hidden] { display: none; }
     .modal { text-align: center; max-width: 300px; padding: 22px; border: 0; border-radius: 2px; background: var(--black); color: var(--white); }
-    .modal .star { font-size: 35px; color: var(--yellow); }
-    .modal h2 { margin: 8px 0; font-size: 25px; }
-    .modal p { font-size: 14px; line-height: 1.4; }
-    .modal .control { padding: 10px 22px; background: var(--yellow); color: var(--black); }
+    .modal h2 { margin: 0 0 10px; font-size: 23px; color: var(--yellow); }
+    .modal p { font-size: 13px; line-height: 1.45; margin: 8px 0; }
+    .modal .score-caption { font-size: 11px; letter-spacing: 1px; font-weight: bold; color: #e5e7eb; margin-top: 16px; }
+    .modal .final-score-value { font-size: 34px; font-weight: 900; color: var(--yellow); margin: 2px 0 10px; font-variant-numeric: tabular-nums; }
+    .modal .score-note { font-size: 11px; color: #e5e7eb; }
+    .modal .control { margin-top: 10px; padding: 10px 22px; background: var(--yellow); color: var(--black); }
     @media (max-width: 370px) {
       .app { padding-left: 9px; padding-right: 9px; }
       .site-header-inner { padding-left: 9px; padding-right: 9px; }
@@ -106,7 +108,14 @@
     </section>
     <div class="board-shell">
       <div class="board" id="board" role="grid" aria-label="Eight by eight block puzzle board"></div>
-      <div class="overlay" id="gameOver" hidden><div class="modal"><div class="star">&#9733;</div><h2>Game over</h2><p id="finalScore">You ran out of moves.</p><button type="button" class="control primary" id="again">Play again</button></div></div>
+      <div class="overlay" id="gameOver" hidden>
+        <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="gameOverTitle">
+          <h2 id="gameOverTitle">Game over: no space left!</h2>
+          <div class="score-caption">FINAL SCORE</div>
+          <div class="final-score-value" id="finalScore">0</div>
+          <button type="button" class="control primary" id="again">Try again</button>
+        </div>
+      </div>
     </div>
     <section class="ai-panel" aria-live="polite"><div class="sparkle" aria-hidden="true">&#9733;</div><div><div class="ai-heading">Ridiculously easy block picker</div><div class="ai-desc" id="aiDesc">Finding blocks that actually finish lines…</div></div></section>
     <div class="tray-label"><strong>Your next blocks</strong><span id="round">Round 1</span></div>
@@ -601,7 +610,7 @@
             : currentPlan ? 'Found a way to place all 3'+(n?' and clear '+n+' line'+(n===1?'':'s'):'')+'.' : 'Try clearing some space.');
       }
       function endGame() {
-        ended=true;el('finalScore').textContent='You scored '+score.toLocaleString()+' points and cleared '+lines+' lines. Ready for another go?';el('gameOver').hidden=false;
+        ended=true;el('finalScore').textContent=score.toLocaleString();el('gameOver').hidden=false;
       }
       function reset() {
         board=Array(64).fill('');pieces=[null,null,null];score=0;lines=0;round=1;selected=null;preview=null;hintCells=null;ended=false;drag=null;currentPlan=null;
