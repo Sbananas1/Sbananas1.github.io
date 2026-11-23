@@ -147,7 +147,7 @@
       const boardEl = el('board'), trayEl = el('tray'), ghostEl = el('dragGhost');
       let board, pieces, score, best, lines, round, selected, preview, hintCells, ended, drag, currentPlan;
       let difficulty = 'helpful';
-      try { best = Number(localStorage.getItem('blockwise-best') || 0) || 0; } catch { best = 0; }
+      try { best = Number(localStorage.getItem('cubiq-best') || localStorage.getItem('blockwise-best') || 0) || 0; } catch { best = 0; }
       function weightedPiece() {
         const total = catalog.reduce((sum,p)=>sum+p.weight,0);
         let r = Math.random()*total;
@@ -295,7 +295,7 @@
         const value=cleared*1200+quality(state);
         return {ps,plan:{b:state,path,cleared,value},value,guaranteed:true};
       }
-      function easyCandidates(b) {
+      function straightEasyCandidates(b) {
         const candidates=[];
         for(const axis of ['horizontal','vertical'])for(let line=0;line<SIZE;line++) {
           const runs=findRuns(b,axis,line);
@@ -320,23 +320,158 @@
         }
         return candidates;
       }
+      // Build a guaranteed line-clear using ANY catalogue shape, not only bars.
+      // Pieces may project above/below the row or left/right of the column.
+      // This gives easy-to-place squares, corners, T, L, S, Z and other shapes.
+      const recentBatchSignatures=[];
+      function shuffled(xs) {
+        const a=xs.slice();
+        for(let i=a.length-1;i>0;i--) {
+          const j=Math.floor(Math.random()*(i+1));
+          [a[i],a[j]]=[a[j],a[i]];
+        }
+        return a;
+      }
+      function countBits(n) {
+        let c=0;
+        while(n) {n&=n-1;c++;}
+        return c;
+      }
+      function variedFiller(b, already) {
+        // Fill spare slots with interesting but playable shapes, not dots.
+        const used=new Set(already.map(p=>p.id));
+        const empty=b.reduce((n,v)=>n+!v,0);
+        let best=null;
+        for(let tryNo=0;tryNo<110;tryNo++) {
+          const p=catalog[Math.floor(Math.random()*catalog.length)];
+          if(p.cells.length>6||(empty<14&&p.cells.length>4))continue;
+          const x=Math.floor(Math.random()*(9-p.w));
+          const y=Math.floor(Math.random()*(9-p.h));
+          if(!canFit(b,p,x,y))continue;
+          const next=simulate(b,p,x,y);
+          const interesting=p.w>1&&p.h>1;
+          const value=next.cleared*190+quality(next.b)*.68
+            +(interesting?33:0)+(p.cells.length>=3?18:-25)
+            +(!used.has(p.id)?15:-14)+Math.random()*55;
+          if(!best||value>best.value)best={p,x,y,result:next,value};
+        }
+        if(best)return best;
+        // A single square will always fit if any empty square remains.
+        const fallback=bestEasyFiller(b);
+        return fallback?{p:catalog[0],x:fallback.x,y:fallback.y,result:fallback.result,value:fallback.value}:null;
+      }
+      function buildVariedCandidate(b, placements) {
+        let state=b.slice(),cleared=0;
+        const ps=[],path=[];
+        for(const {p,x,y} of placements) {
+          if(!canFit(state,p,x,y))return null;
+          const next=simulate(state,p,x,y);
+          ps.push(p);
+          path.push({i:ps.length-1,x,y,cleared:next.cleared});
+          state=next.b;
+          cleared+=next.cleared;
+        }
+        if(!cleared)return null;
+        while(ps.length<3) {
+          const next=variedFiller(state,ps);
+          if(!next)return null;
+          ps.push(next.p);
+          path.push({i:ps.length-1,x:next.x,y:next.y,cleared:next.result.cleared});
+          state=next.result.b;
+          cleared+=next.result.cleared;
+        }
+        const diverse=new Set(ps.map(p=>p.name)).size;
+        const interesting=ps.filter(p=>p.w>1&&p.h>1).length;
+        const dots=ps.filter(p=>p.cells.length===1).length;
+        const bars=ps.filter(p=>p.w===1||p.h===1).length;
+        const signature=ps.map(p=>p.id).sort((a,b)=>a-b).join('-');
+        const repeated=recentBatchSignatures.includes(signature);
+        const value=900+cleared*125+quality(state)*.8+diverse*32
+          +interesting*42-dots*32-bars*19-(repeated?320:0)+Math.random()*100;
+        return {ps,plan:{b:state,path,cleared,value},value,signature,guaranteed:true};
+      }
+      function variedEasyCandidates(b) {
+        const output=[];
+        const seen=new Set();
+        for(const axis of shuffled(['horizontal','vertical']))for(const line of shuffled([0,1,2,3,4,5,6,7])) {
+          let missing=0;
+          for(let pos=0;pos<8;pos++) {
+            const ix=axis==='horizontal'?line*8+pos:pos*8+line;
+            if(!b[ix])missing|=1<<pos;
+          }
+          if(!missing)continue;
+          const optionsByBit=Array.from({length:8},()=>[]);
+          for(const p of catalog) {
+            for(let y=0;y<=8-p.h;y++)for(let x=0;x<=8-p.w;x++) {
+              if(!canFit(b,p,x,y))continue;
+              let mask=0;
+              for(const [dx,dy] of p.cells) {
+                const pos=axis==='horizontal'
+                  ?(y+dy===line?x+dx:-1)
+                  :(x+dx===line?y+dy:-1);
+                if(pos>=0)mask|=1<<pos;
+              }
+              if(!mask)continue;
+              const placement={p,x,y,mask};
+              for(let bit=0;bit<8;bit++)if(mask&(1<<bit))optionsByBit[bit].push(placement);
+            }
+          }
+          // Consider larger coverage, but randomise enough to make the shapes varied.
+          for(const opts of optionsByBit) {
+            for(const option of opts)option.rank=countBits(option.mask)*16
+              +(option.p.w>1&&option.p.h>1?20:0)
+              +Math.random()*34;
+            opts.sort((a,b)=>b.rank-a.rank);
+          }
+          let visits=0,found=0;
+          function explore(state,covered,placements) {
+            if(found>=16||visits++>850)return;
+            if(covered===missing) {
+              const candidate=buildVariedCandidate(b,placements);
+              if(candidate) {
+                const unique=candidate.signature+':'+placements.map(t=>t.y*8+t.x).join(':');
+                if(!seen.has(unique)) {
+                  output.push(candidate);seen.add(unique);found++;
+                }
+              }
+              return;
+            }
+            if(placements.length===3)return;
+            let gap=0;
+            while(gap<8&&(!(missing&(1<<gap))||(covered&(1<<gap))))gap++;
+            if(gap>=8)return;
+            for(const candidate of optionsByBit[gap]) {
+              if((candidate.mask&covered)||!canFit(state,candidate.p,candidate.x,candidate.y))continue;
+              const next=state.slice();
+              for(const [dx,dy] of candidate.p.cells)next[(candidate.y+dy)*8+candidate.x+dx]=1;
+              explore(next,covered|candidate.mask,[...placements,candidate]);
+              if(found>=16||visits>850)break;
+            }
+          }
+          explore(b.slice(),0,[]);
+        }
+        return output;
+      }
       function chooseBlocks() {
         const occupied=board.map(v=>v?1:0);
         if(difficulty==='helpful') {
-          const choices=easyCandidates(occupied);
+          // Search legal placements of many shapes for a guaranteed line clear.
+          // Prefer interesting sets and avoid repeating recent batches.
+          let choices=variedEasyCandidates(occupied);
+          if(!choices.length)choices=straightEasyCandidates(occupied);
           if(choices.length) {
             choices.sort((a,b)=>b.value-a.value);
-            // The top suggestions all guarantee a complete line when followed.
-            // Slightly vary the board target so consecutive rounds aren't identical.
-            const winningClears=choices[0].plan.cleared;
-            const elite=choices.filter(a=>a.plan.cleared===winningClears).slice(0,6);
-            const pick=elite[Math.floor(Math.random()*elite.length)];
+            const top=choices.slice(0,Math.min(18,choices.length));
+            const pick=top[Math.floor(Math.random()*top.length)];
+            const signature=pick.signature||pick.ps.map(p=>p.id).sort((a,b)=>a-b).join('-');
+            recentBatchSignatures.push(signature);
+            if(recentBatchSignatures.length>5)recentBatchSignatures.shift();
             return {...pick,count:choices.length};
           }
-          // No line can be finished with three simple pieces: three dots are
-          // the safest possible fallback, so even crowded boards remain playable.
-          const ps=[catalog[0],catalog[0],catalog[0]];
-          return {ps,plan:solveSet(occupied,ps,18),count:0,guaranteed:false};
+          // If the board becomes too crowded to guarantee a line clear, supply
+          // small rescue shapes instead of presenting impossible large pieces.
+          const rescue=[catalog[0],catalog[0],catalog[0]];
+          return {ps:rescue,plan:solveSet(occupied,rescue,18),count:0,guaranteed:false};
         }
         // Other modes preserve the older, more challenging search picker.
         const candidates=[];
@@ -437,7 +572,7 @@
         for(const x of cols)for(let y=0;y<8;y++)board[y*8+x]='';
         const cleared=rows.length+cols.length;
         lines+=cleared;score+=p.cells.length*10+(cleared?cleared*100+(cleared-1)*50:0);
-        if(score>best){best=score;try{localStorage.setItem('blockwise-best',String(best));}catch{}}
+        if(score>best){best=score;try{localStorage.setItem('cubiq-best',String(best));}catch{}}
         // Keep the guaranteed hint route only if the player follows it.
         if(currentPlan?.path?.length) {
           const next=currentPlan.path[0];
