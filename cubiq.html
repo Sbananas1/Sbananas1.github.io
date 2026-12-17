@@ -521,8 +521,16 @@
       }
       function makeMini(p,ghost=false) {
         const grid=document.createElement('div');grid.className='mini';
-        grid.style.gridTemplateColumns=`repeat(${p.w}, ${ghost?28:20}px)`;
-        grid.style.gridTemplateRows=`repeat(${p.h}, ${ghost?28:20}px)`;
+        const size = ghost
+          ? boardEl.children[0].getBoundingClientRect().width
+          : 20;
+
+        grid.style.gridTemplateColumns = `repeat(${p.w}, ${size}px)`;
+        grid.style.gridTemplateRows = `repeat(${p.h}, ${size}px)`;
+
+        if (ghost) {
+          grid.style.gap = getComputedStyle(boardEl).gap;
+        }
         const cells=new Set(p.cells.map(([x,y])=>y*p.w+x));
         for(let y=0;y<p.h;y++)for(let x=0;x<p.w;x++) {
           const c=document.createElement('div');c.className=cells.has(y*p.w+x)?'mini-cell':'mini-empty';
