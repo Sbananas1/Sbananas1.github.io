@@ -677,7 +677,8 @@
         }
         if(!drag.moved)return;
         const p=pieces[drag.idx];
-        ghostEl.style.left=(e.clientX-p.w*15)+'px';ghostEl.style.top=(e.clientY-p.h*15)+'px';
+        ghostEl.style.left = (e.clientX - ghostEl.offsetWidth / 2) + 'px';
+        ghostEl.style.top = (e.clientY - ghostEl.offsetHeight / 2) + 'px';
         const pos=getCellFromPoint(e.clientX,e.clientY);
         if(pos)setPreview(drag.idx,pos.x-Math.floor(p.w/2),pos.y-Math.floor(p.h/2));
         else{preview=null;paintPreview();}
