@@ -591,7 +591,7 @@
         for(const y of rows)for(let x=0;x<8;x++)board[y*8+x]='';
         for(const x of cols)for(let y=0;y<8;y++)board[y*8+x]='';
         const cleared=rows.length+cols.length;
-        lines+=cleared;score+=p.cells.length*10+(cleared?cleared*100+(cleared-1)*50:0);
+        lines+=cleared;score+=p.cells.length*12+(cleared?cleared*1754+(cleared-1)*164:0);
         if(score>best){best=score;try{localStorage.setItem('cubiq-best',String(best));}catch{}}
         // Keep the guaranteed hint route only if the player follows it.
         if(currentPlan?.path?.length) {
