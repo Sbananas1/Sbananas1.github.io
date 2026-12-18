@@ -671,7 +671,18 @@
 
         for(const x of cols)
           for(let y=0;y<8;y++) clearing.add(y*8+x);
+        if(cleared) {
+          const points = document.createElement('div');
+          points.className = 'floating-points';
+          points.textContent = '+' + (cleared*1754+(cleared-1)*634).toLocaleString();
 
+          const rect = boardEl.children[clearing.values().next().value].getBoundingClientRect();
+          points.style.left = (rect.left + rect.width/2) + 'px';
+          points.style.top = rect.top + 'px';
+
+          document.body.appendChild(points);
+          points.onanimationend = () => points.remove();
+        }
         for(const i of clearing) {
           const flash = document.createElement('div');
           flash.style.cssText = 'position:absolute;inset:0;background:white;pointer-events:none;animation:clearBlock 1s ease forwards;';
