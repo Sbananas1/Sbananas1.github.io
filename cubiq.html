@@ -635,7 +635,12 @@
         if(cleared&&navigator.vibrate)navigator.vibrate(25);
         showMessage(cleared?'Nice! Cleared '+cleared+' line'+(cleared===1?'':'s')+'!':'Block placed.');
         if(pieces.every(p=>!p)){round++;newBatch();}
-        renderBoard();renderTray();updateStats();
+        for(const [dx,dy] of p.cells) {
+          const cell = boardEl.children[(y+dy)*8+x+dx];
+          if(cell.classList.contains('filled')) {
+            cell.classList.add('slam');
+          }
+        }
 
         const clearing = new Set();
 
