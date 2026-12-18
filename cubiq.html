@@ -629,7 +629,7 @@
 
         for(const i of clearing) {
           const flash = document.createElement('div');
-          flash.style.cssText = 'position:absolute;inset:0;background:white;pointer-events:none;animation:clearBlock 0.35s ease forwards;';
+          flash.style.cssText = 'position:absolute;inset:0;background:white;pointer-events:none;animation:clearBlock 1s ease forwards;';
           const cell = boardEl.children[i];
           cell.style.position = 'relative';
           cell.appendChild(flash);
