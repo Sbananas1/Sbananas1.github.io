@@ -618,6 +618,23 @@
         showMessage(cleared?'Nice! Cleared '+cleared+' line'+(cleared===1?'':'s')+'!':'Block placed.');
         if(pieces.every(p=>!p)){round++;newBatch();}
         renderBoard();renderTray();updateStats();
+
+        const clearing = new Set();
+
+        for(const y of rows)
+          for(let x=0;x<8;x++) clearing.add(y*8+x);
+
+        for(const x of cols)
+          for(let y=0;y<8;y++) clearing.add(y*8+x);
+
+        for(const i of clearing) {
+          const flash = document.createElement('div');
+          flash.style.cssText = 'position:absolute;inset:0;background:white;pointer-events:none;animation:clearBlock 0.35s ease forwards;';
+          const cell = boardEl.children[i];
+          cell.style.position = 'relative';
+          cell.appendChild(flash);
+          flash.onanimationend = () => flash.remove();
+        }
         if(!ended&&!hasAnyMove())endGame();
         return true;
       }
